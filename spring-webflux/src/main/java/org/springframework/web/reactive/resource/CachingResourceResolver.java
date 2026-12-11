@@ -107,7 +107,7 @@ public class CachingResourceResolver extends AbstractResourceResolver {
 	protected Mono<Resource> resolveResourceInternal(@Nullable ServerWebExchange exchange,
 			String requestPath, List<? extends Resource> locations, ResourceResolverChain chain) {
 
-		String key = computeKey(exchange, requestPath);
+		String key = computeKey(exchange, requestPath, locations);
 		Resource cachedResource = this.cache.get(key, Resource.class);
 
 		if (cachedResource != null) {
@@ -120,16 +120,34 @@ public class CachingResourceResolver extends AbstractResourceResolver {
 				.doOnNext(resource -> this.cache.put(key, resource));
 	}
 
+	/**
+	 * Compute the caching key for the given exchange and resource request path.
+	 * @deprecated in favor of {@link #computeKey(ServerWebExchange, String, List)}
+	 */
+	@Deprecated
 	protected String computeKey(@Nullable ServerWebExchange exchange, String requestPath) {
-		StringBuilder key = new StringBuilder(RESOLVED_RESOURCE_CACHE_KEY_PREFIX);
-		key.append(requestPath);
+		return computeKey(exchange, requestPath, Collections.emptyList());
+	}
+
+	/**
+	 * Compute the caching key for the given exchange and resource request path
+	 * in the configured locations.
+	 */
+	protected String computeKey(@Nullable ServerWebExchange exchange, String requestPath,
+			List<? extends Resource> locations) {
+
+		StringBuilder builder = new StringBuilder(RESOLVED_RESOURCE_CACHE_KEY_PREFIX);
+		if (!locations.isEmpty()) {
+			builder.append(Integer.toHexString(locations.hashCode())).append(":");
+		}
+		builder.append(requestPath);
 		if (exchange != null) {
 			String codingKey = getContentCodingKey(exchange);
 			if (StringUtils.hasText(codingKey)) {
-				key.append("+encoding=").append(codingKey);
+				builder.append("+encoding=").append(codingKey);
 			}
 		}
-		return key.toString();
+		return builder.toString();
 	}
 
 	@Nullable
